@@ -161,3 +161,52 @@ export const textareaField = (label, name, value = '', o = {}) => `
   <label class="block"><span class="label">${esc(label)}</span>
     <textarea class="input" rows="${o.rows || 3}" name="${name}" ${o.placeholder ? `placeholder="${esc(o.placeholder)}"` : ''}>${esc(value)}</textarea>
   </label>`;
+
+// ---- pagination
+export const PAGE_SIZES = [10, 20, 50];
+export const pages = {};
+export const pageSize = () => {
+  try {
+    const n = Number(localStorage.getItem('page-size'));
+    return PAGE_SIZES.includes(n) ? n : 10;
+  } catch {
+    return 10;
+  }
+};
+export function setPageSize(n) {
+  try { localStorage.setItem('page-size', String(n)); } catch {}
+  Object.keys(pages).forEach((k) => (pages[k] = 1));
+}
+
+export function paginate(key, items) {
+  const size = pageSize();
+  const total = items.length;
+  const last = Math.max(1, Math.ceil(total / size));
+  const page = Math.min(Math.max(1, pages[key] || 1), last);
+  pages[key] = page;
+  const start = (page - 1) * size;
+  return { key, items: items.slice(start, start + size), page, last, total, from: total ? start + 1 : 0, to: Math.min(total, start + size) };
+}
+
+export function pager(p) {
+  if (p.total <= PAGE_SIZES[0]) return '';
+  const btn = (label, page, { on = false, off = false, aria = '' } = {}) =>
+    `<button type="button" ${off ? 'disabled' : ''} data-act="page" data-k="${p.key}" data-p="${page}" ${aria ? `aria-label="${aria}"` : ''} ${on ? 'aria-current="page"' : ''} class="grid h-9 min-w-9 place-items-center rounded-lg border px-2 text-sm font-semibold transition ${on ? 'border-brand-600 bg-brand-600 text-white' : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'} ${off ? 'pointer-events-none opacity-40' : ''}">${label}</button>`;
+  const nums =
+    p.last <= 7
+      ? Array.from({ length: p.last }, (_, i) => i + 1)
+      : [...new Set([1, p.page - 1, p.page, p.page + 1, p.last])].filter((n) => n >= 1 && n <= p.last).sort((a, b) => a - b);
+  let prev = 0;
+  const mid = nums
+    .map((n) => {
+      const gap = prev && n - prev > 1 ? '<span class="px-1 text-slate-400">…</span>' : '';
+      prev = n;
+      return gap + btn(n, n, { on: n === p.page });
+    })
+    .join('');
+  const sizes = PAGE_SIZES.map((n) => `<option value="${n}" ${n === pageSize() ? 'selected' : ''}>${n} / hal</option>`).join('');
+  return `<div class="mt-4 flex flex-col items-center gap-3 sm:flex-row sm:justify-between">
+    <p class="text-xs text-slate-500">Menampilkan ${p.from}–${p.to} dari ${p.total}</p>
+    <div class="flex items-center gap-1">${btn(icon('back', 'h-4 w-4'), p.page - 1, { off: p.page <= 1, aria: 'Halaman sebelumnya' })}${mid}${btn(icon('back', 'h-4 w-4 rotate-180'), p.page + 1, { off: p.page >= p.last, aria: 'Halaman berikutnya' })}</div>
+    <select class="input !w-auto !py-1.5" data-ch="pageSize" aria-label="Jumlah per halaman">${sizes}</select></div>`;
+}
