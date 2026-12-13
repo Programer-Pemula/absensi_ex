@@ -1,6 +1,6 @@
 // Login sederhana (di perangkat): satu akun pembina, kata sandi di-hash (PBKDF2), sesi dengan masa berlaku.
 // Catatan: ini pengunci layar aplikasi, bukan enkripsi data. Data tetap tersimpan di browser perangkat ini.
-import { esc, icon } from './ui.js';
+import { esc, icon, confirmBox } from './ui.js';
 import * as S from './store.js';
 
 const AUTH_KEY = 'absensi-eksul:auth';
@@ -148,9 +148,13 @@ export function showLogin(onDone) {
     }
   });
 
-  root.querySelector('#auth-forgot')?.addEventListener('click', () => {
-    if (!confirm('Lupa kata sandi akan MENGHAPUS AKUN dan SEMUA DATA (siswa, absensi, nilai) di HP ini.\n\nJika punya file backup, data bisa dipulihkan sesudahnya. Lanjutkan?')) return;
-    if (prompt('Ketik HAPUS (huruf besar) untuk melanjutkan:') !== 'HAPUS') return;
+  root.querySelector('#auth-forgot')?.addEventListener('click', async () => {
+    const ok = await confirmBox('Akun dan SEMUA data (siswa, absensi, nilai) di HP ini akan dihapus. Jika punya file backup, data bisa dipulihkan sesudahnya.', {
+      title: 'Lupa kata sandi?',
+      okText: 'Hapus & Reset',
+      confirmWord: 'HAPUS',
+    });
+    if (!ok) return;
     logout();
     localStorage.removeItem(AUTH_KEY);
     S.reset();

@@ -157,7 +157,7 @@ actions.addSiswa = () => siswaForm();
 actions.editSiswa = (el) => siswaForm(el.dataset.id);
 actions.delSiswa = async (el) => {
   const s = S.get().siswa.find((x) => x.id === el.dataset.id);
-  if (await confirmBox(`Hapus siswa "${s.nama}"? Absensi dan nilainya ikut terhapus.`)) {
+  if (await confirmBox(`Absensi dan nilai siswa ini ikut terhapus.`, { title: `Hapus ${s.nama}?` })) {
     S.deleteSiswa(s.id);
     toast('Siswa dihapus');
     refresh();
@@ -269,7 +269,7 @@ actions.semuaHadir = (el) => {
 };
 actions.editPertemuan = (el) => pertemuanForm(null, el.dataset.id);
 actions.delPertemuan = async (el) => {
-  if (await confirmBox('Hapus pertemuan ini beserta data absensinya?')) {
+  if (await confirmBox('Data absensi pada pertemuan ini ikut terhapus.', { title: 'Hapus pertemuan?' })) {
     S.deletePertemuan(el.dataset.id);
     toast('Pertemuan dihapus');
     location.hash = '#/absensi';
@@ -495,7 +495,7 @@ changes.restore = async (el) => {
   try {
     const d = JSON.parse(await f.text());
     if (!Array.isArray(d.eskul) || !Array.isArray(d.siswa)) throw new Error('format');
-    if (await confirmBox('Data saat ini akan diganti dengan isi backup. Lanjutkan?', { okText: 'Pulihkan', danger: false })) {
+    if (await confirmBox('Data saat ini akan diganti dengan isi backup.', { title: 'Pulihkan backup?', okText: 'Pulihkan', danger: false, tone: 'warn' })) {
       S.replace(d);
       toast('Data berhasil dipulihkan');
       refresh();
@@ -507,14 +507,14 @@ changes.restore = async (el) => {
 };
 actions.demo = async () => {
   const st = S.get();
-  if ((st.siswa.length || st.pertemuan.length) && !(await confirmBox('Data saat ini akan diganti dengan data contoh. Lanjutkan?', { okText: 'Ganti', danger: false }))) return;
+  if ((st.siswa.length || st.pertemuan.length) && !(await confirmBox('Data saat ini akan diganti dengan data contoh.', { title: 'Pakai data contoh?', okText: 'Ganti', danger: false, tone: 'warn' }))) return;
   S.loadDemo();
   toast('Data contoh dimuat');
   location.hash = '#/';
   refresh();
 };
 actions.resetAll = async () => {
-  if (await confirmBox('Hapus SEMUA data (eskul, siswa, absensi, nilai)? Tidak bisa dibatalkan.', { okText: 'Hapus semua' })) {
+  if (await confirmBox('Eskul, siswa, absensi, dan nilai akan dihapus permanen dari HP ini. Tidak bisa dibatalkan.', { title: 'Hapus SEMUA data?', okText: 'Hapus semua', confirmWord: 'HAPUS' })) {
     S.reset();
     toast('Semua data dihapus');
     refresh();

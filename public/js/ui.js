@@ -19,6 +19,8 @@ const ICONS = {
   download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/>',
   upload: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/>',
   check: '<path d="m5 12 5 5L20 7"/>',
+  warn: '<path d="M12 9v4m0 4h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/>',
+  info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/>',
   x: '<path d="M18 6 6 18M6 6l12 12"/>',
   search: '<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>',
   back: '<path d="m15 18-6-6 6-6"/>',
@@ -71,14 +73,17 @@ export function download(blob, name) {
 // ---- toast
 export function toast(msg, type = 'ok') {
   const root = document.getElementById('toast-root');
+  const err = type === 'err';
   const el = document.createElement('div');
-  el.className = `rounded-xl px-4 py-2.5 text-sm font-medium text-white shadow-lg transition-opacity duration-300 ${type === 'err' ? 'bg-rose-600' : 'bg-slate-900'}`;
-  el.textContent = msg;
+  el.setAttribute('role', err ? 'alert' : 'status');
+  el.className = 'ui-toast flex items-center gap-2.5 rounded-2xl bg-slate-900/95 py-2.5 pl-2.5 pr-4 text-sm font-medium text-white shadow-xl backdrop-blur';
+  el.innerHTML = `<span class="grid h-7 w-7 shrink-0 place-items-center rounded-full ${err ? 'bg-rose-500' : 'bg-emerald-500'}">${icon(err ? 'x' : 'check')}</span><span></span>`;
+  el.lastChild.textContent = msg;
   root.appendChild(el);
   setTimeout(() => {
-    el.style.opacity = '0';
-    setTimeout(() => el.remove(), 320);
-  }, 2800);
+    el.classList.add('ui-toast-out');
+    setTimeout(() => el.remove(), 260);
+  }, err ? 4200 : 2800);
 }
 
 // ---- modal
@@ -130,18 +135,74 @@ export function modal({ title, body, submitText = 'Simpan', cancelText = 'Batal'
   setTimeout(() => form.querySelector('input:not([type=hidden]),select,textarea')?.focus({ preventScroll: true }), 50);
 }
 
-export function confirmBox(message, { okText = 'Hapus', danger = true } = {}) {
+// ---- dialog interaktif (pengganti alert / confirm / prompt bawaan browser)
+const TONES = {
+  danger: { ic: 'trash', ring: 'bg-rose-50 text-rose-600', btn: 'btn-danger' },
+  warn: { ic: 'warn', ring: 'bg-amber-50 text-amber-600', btn: 'btn-primary' },
+  info: { ic: 'info', ring: 'bg-sky-50 text-sky-600', btn: 'btn-primary' },
+  success: { ic: 'check', ring: 'bg-emerald-50 text-emerald-600', btn: 'btn-primary' },
+  logout: { ic: 'logout', ring: 'bg-brand-50 text-brand-700', btn: 'btn-primary' },
+};
+
+export function dialog({ tone = 'info', title, message = '', okText = 'OK', cancelText = 'Batal', showCancel = true, confirmWord = '', icon: ic } = {}) {
   return new Promise((resolve) => {
-    modal({
-      title: 'Konfirmasi',
-      body: `<p class="text-sm text-slate-600">${esc(message)}</p>`,
-      submitText: okText,
-      danger,
-      onSubmit: () => resolve(true),
-      onClose: () => resolve(false),
-    });
+    const t = TONES[tone] || TONES.info;
+    const host = document.createElement('div');
+    const id = 'dlg' + Math.random().toString(36).slice(2, 7);
+    host.className = 'ui-dlg-bg fixed inset-0 z-[80] grid place-items-center bg-slate-900/55 p-5 backdrop-blur-[2px]';
+    host.innerHTML = `
+      <div class="ui-dlg w-full max-w-sm rounded-3xl bg-white p-6 text-center shadow-2xl" role="alertdialog" aria-modal="true" aria-labelledby="${id}t" aria-describedby="${id}m">
+        <div class="mx-auto mb-4 grid h-16 w-16 place-items-center rounded-full ${t.ring}"><span class="ui-dlg-ic block h-8 w-8 [&>svg]:h-8 [&>svg]:w-8">${icon(ic || t.ic)}</span></div>
+        <h2 id="${id}t" class="text-lg font-bold text-slate-900">${esc(title)}</h2>
+        <p id="${id}m" class="mt-1.5 whitespace-pre-line text-sm leading-relaxed text-slate-500">${esc(message)}</p>
+        ${confirmWord ? `<div class="mt-4 text-left"><label class="label" for="${id}i">Ketik <b class="font-mono text-rose-600">${esc(confirmWord)}</b> untuk melanjutkan</label><input id="${id}i" class="input text-center font-mono tracking-widest" autocomplete="off" autocapitalize="characters" spellcheck="false"></div>` : ''}
+        <div class="mt-6 flex gap-2.5">
+          ${showCancel ? `<button type="button" class="btn-ghost flex-1" data-no>${esc(cancelText)}</button>` : ''}
+          <button type="button" class="${t.btn} flex-1" data-yes>${esc(okText)}</button>
+        </div>
+      </div>`;
+    const prevFocus = document.activeElement;
+    document.body.appendChild(host);
+    const yes = host.querySelector('[data-yes]');
+    const no = host.querySelector('[data-no]');
+    const inp = host.querySelector('input');
+    const sync = () => { if (inp) yes.disabled = inp.value.trim() !== confirmWord; };
+    sync();
+    let done = false;
+    const finish = (v) => {
+      if (done) return;
+      done = true;
+      document.removeEventListener('keydown', onKey, true);
+      host.classList.add('ui-dlg-out');
+      setTimeout(() => { host.remove(); try { prevFocus?.focus?.({ preventScroll: true }); } catch {} }, 160);
+      resolve(v);
+    };
+    const onKey = (e) => {
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); finish(false); }
+      else if (e.key === 'Enter' && !yes.disabled && document.activeElement !== no) { e.preventDefault(); e.stopPropagation(); finish(true); }
+    };
+    document.addEventListener('keydown', onKey, true);
+    yes.addEventListener('click', () => finish(true));
+    no?.addEventListener('click', () => finish(false));
+    host.addEventListener('mousedown', (e) => { if (e.target === host && showCancel) finish(false); });
+    inp?.addEventListener('input', sync);
+    setTimeout(() => (inp || (tone === 'danger' && no ? no : yes)).focus({ preventScroll: true }), 60);
   });
 }
+
+// Konfirmasi (Ya/Batal). Kompatibel dengan pemakaian lama.
+export function confirmBox(message, { okText = 'Hapus', danger = true, title, tone, confirmWord = '', cancelText = 'Batal' } = {}) {
+  const tn = tone || (danger ? 'danger' : 'info');
+  return dialog({ tone: tn, title: title || (danger ? 'Hapus data?' : 'Konfirmasi'), message, okText, cancelText, confirmWord });
+}
+
+// Pemberitahuan satu tombol
+export function alertBox(message, { title = 'Perhatian', tone = 'warn', okText = 'Mengerti' } = {}) {
+  return dialog({ tone, title, message, okText, showCancel: false });
+}
+
+// Ketika kode lain (mis. store.js) tidak boleh mengimpor ui.js
+window.addEventListener('app:alert', (e) => alertBox(e.detail?.message || '', e.detail || {}));
 
 // ---- field form
 const opt = (o) => (typeof o === 'string' ? { v: o, t: o } : o);

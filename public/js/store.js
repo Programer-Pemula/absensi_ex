@@ -78,7 +78,7 @@ export function save() {
     localStorage.setItem(KEY, JSON.stringify(state));
   } catch (e) {
     console.error('Gagal menyimpan', e);
-    alert('Penyimpanan penuh atau diblokir. Unduh backup lalu kosongkan data.');
+    window.dispatchEvent(new CustomEvent('app:alert', { detail: { title: 'Penyimpanan penuh', message: 'Penyimpanan penuh atau diblokir. Unduh backup lalu kosongkan data.', tone: 'danger' } }));
   }
 }
 export function replace(d) {

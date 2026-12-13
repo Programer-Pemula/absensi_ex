@@ -180,7 +180,7 @@ if ('serviceWorker' in navigator) {
 
 // ---- login / keluar
 actions.logout = async () => {
-  if (!(await confirmBox('Keluar dari aplikasi?', { okText: 'Keluar', danger: false }))) return;
+  if (!(await confirmBox('Kamu harus masuk lagi untuk membuka data.', { title: 'Keluar dari aplikasi?', okText: 'Keluar', danger: false, tone: 'logout' }))) return;
   Auth.logout();
   document.getElementById('view').innerHTML = '';
   document.getElementById('page-title').textContent = '';
