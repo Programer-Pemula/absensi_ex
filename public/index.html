@@ -33,6 +33,37 @@
   <div id="toast-root" class="pointer-events-none fixed inset-x-0 bottom-6 z-[60] flex flex-col items-center gap-2 px-4"></div>
 
   <noscript><p style="padding:2rem;font-family:sans-serif">Aplikasi ini membutuhkan JavaScript.</p></noscript>
+  <script>
+    // Pelindung: jika aplikasi gagal dimuat (mis. ada file yang belum terupdate), tampilkan pesan + tombol perbaikan.
+    (function () {
+      var msgs = [], shown = false;
+      function note(m) { if (m) msgs.push(String(m)); setTimeout(check, 500); }
+      window.addEventListener('error', function (e) { note(e.message || (e.target && (e.target.src || e.target.href))); }, true);
+      window.addEventListener('unhandledrejection', function (e) { note(e.reason && e.reason.message || e.reason); });
+      function check() {
+        var t = document.getElementById('page-title');
+        if (shown || !t || t.textContent) return;
+        shown = true;
+        var v = document.getElementById('view');
+        v.innerHTML = '';
+        var box = document.createElement('div');
+        box.style.cssText = 'background:#fff;border:1px solid #fecaca;border-radius:16px;padding:20px;text-align:center;font-family:system-ui,sans-serif';
+        box.innerHTML = '<p style="font-weight:700;font-size:16px;margin:0 0 8px">Aplikasi gagal dimuat</p>' +
+          '<p style="font-size:13px;color:#475569;margin:0 0 12px">Biasanya karena ada file yang belum terupdate atau belum lengkap di GitHub/Vercel (ui.js, views.js, store.js, app.js, sw.js, app.css). Data Anda tidak terhapus.</p>' +
+          '<pre style="text-align:left;white-space:pre-wrap;word-break:break-word;font-size:11px;background:#f1f5f9;border-radius:8px;padding:8px;margin:0 0 12px"></pre>' +
+          '<button style="background:#15803d;color:#fff;border:0;border-radius:12px;padding:10px 16px;font-weight:600;font-size:14px">Muat ulang bersih</button>';
+        box.querySelector('pre').textContent = msgs.length ? msgs.join('\n') : 'Tidak ada pesan galat (halaman tidak terisi).';
+        box.querySelector('button').onclick = function () {
+          var jobs = [];
+          if (window.caches) jobs.push(caches.keys().then(function (k) { return Promise.all(k.map(function (n) { return caches.delete(n); })); }));
+          if (navigator.serviceWorker) jobs.push(navigator.serviceWorker.getRegistrations().then(function (r) { return Promise.all(r.map(function (x) { return x.unregister(); })); }));
+          Promise.all(jobs).then(function () { location.reload(); });
+        };
+        v.appendChild(box);
+      }
+      setTimeout(check, 3500);
+    })();
+  </script>
   <script type="module" src="/js/app.js"></script>
 </body>
 </html>
