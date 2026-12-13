@@ -284,11 +284,36 @@ export function loadDemo() {
   });
   const id = d.eskul[0].id;
   Object.assign(d.eskul[0], { pembina: 'Ustadz Ahmad Fauzi, S.Pd.', hari: 'Jumat', jam: '15.30 - 17.30' });
-  const nama = ['Aditya Pratama', 'Bunga Citra Lestari', 'Chandra Wijaya', 'Dewi Anggraini', 'Eko Prasetyo', 'Fitriani Rahma', 'Galih Permana', 'Hana Safitri', 'Indra Kusuma', 'Jihan Aulia', 'Kevin Mahendra', 'Larasati Putri', 'Muhammad Rizki', 'Nadia Azzahra', 'Oka Saputra', 'Putri Maharani'];
-  const kelas = ['4A', '4B', '5A', '5B'];
-  d.siswa = nama.map((n, i) => ({ id: 's' + (i + 1), nis: String(2026001 + i), nama: n, kelas: kelas[i % 4], jk: i % 2 ? 'P' : 'L', eskulIds: [id] }));
+  const lk = ['Ahmad', 'Muhammad', 'Abdullah', 'Ridwan', 'Fauzan', 'Hasan', 'Husein', 'Ilham', 'Khoirul', 'Lutfi', 'Naufal', 'Rafi', 'Salman', 'Taufik', 'Umar', 'Yusuf', 'Zaki', 'Alif', 'Bagas', 'Dimas', 'Fikri', 'Gilang', 'Haikal', 'Irfan', 'Jamal', 'Kamil', 'Luqman', 'Mahfud', 'Nizar', 'Rizal'];
+  const pr = ['Aisyah', 'Fatimah', 'Khadijah', 'Zahra', 'Nabila', 'Salsabila', 'Aulia', 'Dewi', 'Hafidzah', 'Imroatus', 'Jazilah', 'Kamila', 'Laila', 'Maulida', 'Nadhifa', 'Putri', 'Qonita', 'Rahma', 'Syifa', 'Talita', 'Ulfa', 'Vina', 'Wardah', 'Yasmin', 'Zulfa', 'Alya', 'Bilqis', 'Camelia', 'Dina', 'Eva'];
+  const sLk = ['Pratama', 'Hidayat', 'Ramadhan', 'Saputra', 'Wijaya', 'Nugroho', 'Firmansyah', 'Maulana', 'Setiawan', 'Kurniawan', 'Hakim', 'Rahman', 'Syahputra', 'Anwar', 'Fadillah', 'Santoso', 'Wibowo', 'Mubarok', 'Alfarizi', 'Prasetyo'];
+  const sPr = ['Lestari', 'Rahmawati', 'Anggraini', 'Safitri', 'Nurhaliza', 'Azzahra', 'Permata', 'Kusuma', 'Utami', 'Handayani', 'Sari', 'Fitriani', 'Maharani', 'Zahrani', 'Zahrotul', 'Amalia', 'Ramadhani', 'Puspita', 'Rosyidah', 'Nuraini'];
+  const nama = [];
+  for (let i = 0; i < 30; i++) {
+    nama.push(`${lk[i]} ${sLk[(i * 7 + 3) % 20]}`);
+    nama.push(`${pr[i]} ${sPr[(i * 7 + 5) % 20]}`);
+  }
+  const kelas = ['3A', '3B', '4A', '4B', '5A', '5B', '6A', '6B'];
+  d.siswa = nama.map((n, i) => ({ id: 's' + (i + 1), nis: String(2026001 + i), nama: n, kelas: kelas[Math.floor(i / 2) % 8], jk: i % 2 ? 'P' : 'L', eskulIds: [id] }));
   const materi = ['Pengenalan & etika Pagar Nusa', 'Kuda-kuda & sikap pasang', 'Pukulan & tangkisan', 'Tendangan dasar', 'Jurus tunggal dasar', 'Langkah & pola serang', 'Sambung (latih tanding)', 'Evaluasi & ujian jurus'];
   const start = new Date('2026-08-07T00:00:00');
+  materi.forEach((m, w) => {
+    const dt = new Date(start.getTime() + w * 7 * 86400000);
+    const absen = {};
+    d.siswa.forEach((a) => {
+      const r = rnd();
+      absen[a.id] = r < 0.8 ? 'H' : r < 0.9 ? 'I' : r < 0.95 ? 'S' : 'A';
+    });
+    d.pertemuan.push({ id: 'p' + w, eskulId: id, tanggal: dt.toISOString().slice(0, 10), materi: m, absen });
+  });
+  d.siswa.forEach((a, i) => {
+    if (i % 5 === 4) return; // sisakan beberapa belum dinilai
+    d.nilai[`${id}:${a.id}`] = { keaktifan: Math.round(72 + rnd() * 26), keterampilan: Math.round(70 + rnd() * 28), sikap: Math.round(78 + rnd() * 20) };
+  });
+  state = d;
+  save();
+}
+-07T00:00:00');
   materi.forEach((m, w) => {
     const dt = new Date(start.getTime() + w * 7 * 86400000);
     const absen = {};
