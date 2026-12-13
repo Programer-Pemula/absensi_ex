@@ -1,6 +1,7 @@
 import { views, actions, inputs, changes, submits } from './views.js';
 import * as S from './store.js';
-import { icon, setRefresh, pwa, canInstall, toast, esc, modal } from './ui.js';
+import { icon, setRefresh, pwa, canInstall, toast, esc, modal, confirmBox } from './ui.js';
+import * as Auth from './auth.js';
 
 const NAV = [
   { p: '/', label: 'Dashboard', ic: 'home' },
@@ -66,6 +67,9 @@ function render() {
     back.href = backTo;
     back.innerHTML = icon('back');
   }
+  const lo = document.getElementById('logout');
+  lo.innerHTML = icon('logout');
+  lo.classList.remove('hidden');
   renderNav(r.nav || r.p);
   window.scrollTo(0, keepScroll);
   lastPath = path;
@@ -106,6 +110,7 @@ const markDismissed = () => {
 
 // Pop-up ajakan pasang aplikasi saat web dibuka (Android: tombol langsung memasang; iPhone: panduan).
 function showInstallPopup() {
+  if (window.__authPending) return;
   if (pwa.standalone || recentlyDismissed()) return;
   const head = `<div class="flex items-center gap-4">
       <img src="/icons/icon-192.png" alt="" class="h-16 w-16 shrink-0 rounded-2xl shadow">
@@ -146,7 +151,7 @@ function showInstallPopup() {
 window.addEventListener('beforeinstallprompt', (e) => {
   e.preventDefault();
   pwa.deferred = e;
-  render();
+  if (!window.__authPending) render();
   setTimeout(showInstallPopup, 700);
 });
 if (pwa.ios) setTimeout(showInstallPopup, 1500);
@@ -154,7 +159,7 @@ window.addEventListener('appinstalled', () => {
   pwa.deferred = null;
   pwa.standalone = true;
   toast('Aplikasi berhasil dipasang');
-  render();
+  if (!window.__authPending) render();
 });
 
 if ('serviceWorker' in navigator) {
@@ -173,4 +178,21 @@ if ('serviceWorker' in navigator) {
   });
 }
 
-render();
+// ---- login / keluar
+actions.logout = async () => {
+  if (!(await confirmBox('Keluar dari aplikasi?', { okText: 'Keluar', danger: false }))) return;
+  Auth.logout();
+  document.getElementById('view').innerHTML = '';
+  document.getElementById('page-title').textContent = '';
+  document.getElementById('logout').classList.add('hidden');
+  Auth.showLogin(start);
+};
+
+function start() {
+  location.hash = location.hash || '#/';
+  render();
+  setTimeout(showInstallPopup, 800);
+}
+
+if (Auth.isLoggedIn()) start();
+else Auth.showLogin(start);

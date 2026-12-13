@@ -2,6 +2,7 @@
 import * as S from './store.js';
 import { esc, icon, toast, modal, confirmBox, field, selectField, refresh, fmtTgl, today, download, canInstall, pwa, paginate, pager, pages, setPageSize } from './ui.js';
 import * as X from './export.js';
+import * as Auth from './auth.js';
 
 export const views = {};
 export const actions = {};
@@ -436,6 +437,17 @@ views.pengaturan = () => {
       </div>
       <button class="btn-primary w-full" type="submit">${icon('check', 'w-4 h-4')} Simpan Pengaturan</button>
     </form>
+    <form data-submit="akun" class="card mt-4 space-y-3 p-4" autocomplete="off">
+      <h3 class="font-bold">Akun Login</h3>
+      <p class="text-xs text-slate-500">Masuk sebagai <b>${esc(Auth.getAccount()?.u || '-')}</b>. Kosongkan kata sandi baru jika hanya ingin mengubah username.</p>
+      ${field('Username', 'username', Auth.getAccount()?.u || '', { required: true })}
+      ${field('Kata sandi saat ini', 'p_lama', '', { type: 'password', required: true, attrs: 'autocomplete="current-password"' })}
+      <div class="grid grid-cols-2 gap-3">${field('Kata sandi baru', 'p_baru', '', { type: 'password', attrs: 'autocomplete="new-password"' })}${field('Ulangi kata sandi', 'p_ulang', '', { type: 'password', attrs: 'autocomplete="new-password"' })}</div>
+      <div class="grid gap-2 sm:grid-cols-2">
+        <button class="btn-primary" type="submit">${icon('check', 'w-4 h-4')} Simpan Akun</button>
+        <button class="btn-ghost" type="button" data-act="logout">${icon('logout', 'w-4 h-4')} Keluar</button>
+      </div>
+    </form>
     <div class="card mt-4 space-y-3 p-4"><h3 class="font-bold">Data & Cadangan</h3>
       <p class="text-xs text-slate-500">Data tersimpan di perangkat ini (offline). Unduh backup secara berkala atau sebelum ganti HP.</p>
       <div class="grid gap-2 sm:grid-cols-2">
@@ -459,6 +471,18 @@ submits.settings = (fd) => {
   S.saveEskul({ id: S.get().eskul[0].id, nama: S.ESKUL_NAMA, pembina: t('pembina'), hari: fd.get('hari'), jam: t('jam') });
   toast('Pengaturan disimpan');
   refresh();
+};
+submits.akun = async (fd) => {
+  const np = String(fd.get('p_baru') || '');
+  if (np && np.length < 6) return toast('Kata sandi baru minimal 6 karakter', 'err');
+  if (np !== String(fd.get('p_ulang') || '')) return toast('Ulangi kata sandi tidak sama', 'err');
+  try {
+    await Auth.changeAccount({ oldPass: fd.get('p_lama'), user: fd.get('username'), newPass: np });
+    toast('Akun diperbarui');
+    refresh();
+  } catch (e) {
+    toast(e.message, 'err');
+  }
 };
 actions.backup = () => {
   download(new Blob([JSON.stringify(S.get(), null, 2)], { type: 'application/json' }), `backup-absensi-eksul-${today()}.json`);
