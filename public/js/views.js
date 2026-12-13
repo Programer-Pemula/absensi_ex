@@ -1,6 +1,6 @@
 // Semua halaman + aksi (event delegation: data-act / data-in / data-ch / data-submit).
 import * as S from './store.js';
-import { esc, icon, toast, modal, confirmBox, field, selectField, refresh, fmtTgl, today, download, canInstall, pwa } from './ui.js';
+import { esc, icon, toast, modal, confirmBox, field, selectField, refresh, fmtTgl, today, download, canInstall, pwa, paginate, pager, pages, setPageSize } from './ui.js';
 import * as X from './export.js';
 
 export const views = {};
@@ -40,6 +40,19 @@ const filterSiswa = ({ kelas = '', q = '', eskul = '' }) =>
 
 const kelasList = () => [...new Set(S.get().siswa.map((s) => s.kelas).filter(Boolean))].sort();
 const initials = (n) => n.split(/\s+/).slice(0, 2).map((x) => x[0]).join('').toUpperCase();
+
+// ---------- pagination (aksi umum)
+actions.page = (el) => {
+  const k = el.dataset.k;
+  pages[k] = Number(el.dataset.p);
+  refresh();
+  document.getElementById('top-' + k)?.scrollIntoView({ block: 'start' });
+};
+changes.pageSize = (el) => {
+  setPageSize(Number(el.value));
+  refresh();
+};
+const anchor = (k) => `<span id="top-${k}" class="block scroll-mt-20"></span>`;
 
 // ====================================================== BERANDA
 views.beranda = () => {
@@ -83,9 +96,10 @@ views.beranda = () => {
 const sw = { q: '', kelas: '' };
 
 function siswaList() {
-  const list = filterSiswa(sw);
-  if (!list.length) return `<p class="card p-6 text-center text-sm text-slate-500">Tidak ada siswa${S.get().siswa.length ? ' yang cocok' : '. Tambahkan manual atau impor dari Excel'}.</p>`;
-  return `<p class="mb-2 text-xs text-slate-500">${list.length} siswa</p><div class="card divide-y divide-slate-100">${list.map((s) => `
+  const all = filterSiswa(sw);
+  if (!all.length) return `<p class="card p-6 text-center text-sm text-slate-500">Tidak ada siswa${S.get().siswa.length ? ' yang cocok' : '. Tambahkan manual atau impor dari Excel'}.</p>`;
+  const pg = paginate('siswa', all);
+  return `${anchor('siswa')}<p class="mb-2 text-xs text-slate-500">${all.length} siswa</p><div class="card divide-y divide-slate-100">${pg.items.map((s) => `
     <div class="flex items-center gap-3 p-3">
       <div class="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-brand-50 text-sm font-bold text-brand-700">${esc(initials(s.nama))}</div>
       <div class="min-w-0 flex-1">
@@ -94,7 +108,7 @@ function siswaList() {
       </div>
       <button type="button" class="btn-icon" data-act="editSiswa" data-id="${s.id}" aria-label="Ubah">${icon('edit', 'w-4 h-4')}</button>
       <button type="button" class="btn-icon hover:!text-rose-600" data-act="delSiswa" data-id="${s.id}" aria-label="Hapus">${icon('trash', 'w-4 h-4')}</button>
-    </div>`).join('')}</div>`;
+    </div>`).join('')}</div>${pager(pg)}`;
 }
 
 views.siswa = () => `
@@ -112,10 +126,12 @@ views.siswa = () => `
 
 inputs.siswaQ = (el) => {
   sw.q = el.value;
+  pages.siswa = 1;
   document.getElementById('siswa-list').innerHTML = siswaList();
 };
 changes.siswaKelas = (el) => {
   sw.kelas = el.value;
+  pages.siswa = 1;
   document.getElementById('siswa-list').innerHTML = siswaList();
 };
 
@@ -144,6 +160,143 @@ actions.delSiswa = async (el) => {
     S.deleteSiswa(s.id);
     toast('Siswa dihapus');
     refresh();
+  }
+};
+actions.imporSiswa = () => document.getElementById('imp-file').click();
+actions.templateSiswa = () => X.templateSiswa().catch(() => toast('Gagal membuat template', 'err'));
+changes.impFile = async (el) => {
+  const f = el.files[0];
+  if (!f) return;
+  try {
+    const XLSX = await X.lib('xlsx');
+    const wb = XLSX.read(await f.arrayBuffer(), { type: 'array' });
+    const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: '' });
+    const r = S.importSiswa(rows);
+    toast(`Impor selesai: ${r.baru} baru, ${r.update} diperbarui`);
+  } catch (e) {
+    console.error(e);
+    toast('Gagal membaca file Excel', 'err');
+  }
+  el.value = '';
+  refresh();
+};
+
+// ====================================================== ABSENSI
+function pertemuanForm(eskulId, id) {
+  const p = id ? S.get().pertemuan.find((x) => x.id === id) : { tanggal: today(), materi: '' };
+  modal({
+    title: id ? 'Ubah Pertemuan' : 'Pertemuan Baru',
+    body: field('Tanggal', 'tanggal', p.tanggal, { type: 'date', required: true }) + field('Materi / kegiatan', 'materi', p.materi, { placeholder: 'mis. Latihan baris-berbaris' }),
+    submitText: id ? 'Simpan' : 'Buat & Isi Absen',
+    onSubmit: (fd) => {
+      const tanggal = fd.get('tanggal');
+      if (!tanggal) return toast('Tanggal wajib diisi', 'err'), false;
+      if (id) {
+        S.updatePertemuan(id, { tanggal, materi: fd.get('materi').trim() });
+        refresh();
+      } else {
+        const np = S.addPertemuan({ eskulId, tanggal, materi: fd.get('materi').trim() });
+        location.hash = '#/absensi/' + np.id;
+      }
+    },
+  });
+}
+
+const countAbsen = (p, ang) => {
+  const c = { H: 0, I: 0, S: 0, A: 0, belum: 0 };
+  ang.forEach((a) => (p.absen[a.id] ? c[p.absen[a.id]]++ : c.belum++));
+  return c;
+};
+
+views.absensi = () => {
+  const e = currentEskul();
+  const ang = S.anggota(e.id);
+  const ps = S.pertemuanOf(e.id).slice().reverse();
+  const pg = paginate('absensi', ps);
+  return `
+    <button type="button" class="btn-primary mb-4 w-full" data-act="newPertemuan" data-id="${e.id}">${icon('plus', 'w-4 h-4')} Pertemuan Baru</button>
+    ${!ang.length ? `<div class="mb-4 rounded-xl bg-amber-50 p-3 text-sm text-amber-800">Eskul ini belum punya anggota. Daftarkan siswa lewat menu <a class="font-semibold underline" href="#/siswa">Siswa</a>.</div>` : ''}
+    ${ps.length
+      ? `${anchor('absensi')}<div class="space-y-3">${pg.items.map((p, i) => {
+          const c = countAbsen(p, ang);
+          return `<a href="#/absensi/${p.id}" class="card block p-4 hover:bg-slate-50">
+            <div class="flex items-center justify-between gap-2"><div class="min-w-0"><p class="font-semibold">Pertemuan ${ps.length - (pg.from - 1) - i} · ${fmtTgl(p.tanggal)}</p><p class="truncate text-xs text-slate-500">${esc(p.materi || 'Tanpa keterangan materi')}</p></div><span class="text-slate-400">${icon('back', 'w-4 h-4 rotate-180')}</span></div>
+            <div class="mt-3 flex flex-wrap gap-1.5 text-xs font-semibold"><span class="rounded-md bg-emerald-100 px-2 py-0.5 text-emerald-700">H ${c.H}</span><span class="rounded-md bg-sky-100 px-2 py-0.5 text-sky-700">I ${c.I}</span><span class="rounded-md bg-amber-100 px-2 py-0.5 text-amber-700">S ${c.S}</span><span class="rounded-md bg-rose-100 px-2 py-0.5 text-rose-700">A ${c.A}</span>${c.belum ? `<span class="rounded-md bg-slate-100 px-2 py-0.5 text-slate-500">Belum ${c.belum}</span>` : ''}</div>
+          </a>`;
+        }).join('')}</div>${pager(pg)}`
+      : empty('calendar', 'Belum ada pertemuan', 'Buat pertemuan baru untuk mulai mencatat kehadiran anggota.', `<button type="button" class="btn-primary" data-act="newPertemuan" data-id="${e.id}">${icon('plus', 'w-4 h-4')} Pertemuan Baru</button>`)}`;
+};
+actions.newPertemuan = (el) => pertemuanForm(el.dataset.id);
+
+let lastAbsenId = null;
+views.absensiDetail = ({ id }) => {
+  const p = S.get().pertemuan.find((x) => x.id === id);
+  if (!p) return empty('calendar', 'Pertemuan tidak ditemukan', 'Mungkin sudah dihapus.', `<a class="btn-primary" href="#/absensi">Kembali</a>`);
+  const e = S.get().eskul.find((x) => x.id === p.eskulId);
+  const ang = S.anggota(e.id);
+  const c = countAbsen(p, ang);
+  const no = S.pertemuanOf(e.id).findIndex((x) => x.id === id) + 1;
+  if (lastAbsenId !== id) {
+    pages.absen = 1;
+    lastAbsenId = id;
+  }
+  const pg = paginate('absen', ang);
+  return `
+    <div class="card mb-4 p-4">
+      <div class="flex items-start justify-between gap-2">
+        <div class="min-w-0"><p class="text-xs font-semibold text-brand-700">${esc(e.nama)} · Pertemuan ${no}</p><p class="text-lg font-bold">${fmtTgl(p.tanggal, true)}</p><p class="text-sm text-slate-500">${esc(p.materi || 'Tanpa keterangan materi')}</p></div>
+        <div class="flex shrink-0"><button type="button" class="btn-icon" data-act="editPertemuan" data-id="${p.id}" aria-label="Ubah">${icon('edit', 'w-4 h-4')}</button><button type="button" class="btn-icon hover:!text-rose-600" data-act="delPertemuan" data-id="${p.id}" aria-label="Hapus">${icon('trash', 'w-4 h-4')}</button></div>
+      </div>
+      <div class="mt-3 flex flex-wrap items-center gap-1.5 text-xs font-semibold"><span class="rounded-md bg-emerald-100 px-2 py-0.5 text-emerald-700">Hadir ${c.H}</span><span class="rounded-md bg-sky-100 px-2 py-0.5 text-sky-700">Izin ${c.I}</span><span class="rounded-md bg-amber-100 px-2 py-0.5 text-amber-700">Sakit ${c.S}</span><span class="rounded-md bg-rose-100 px-2 py-0.5 text-rose-700">Alpa ${c.A}</span>${c.belum ? `<span class="rounded-md bg-slate-100 px-2 py-0.5 text-slate-500">Belum ${c.belum}</span>` : ''}
+        <button type="button" class="btn-soft ml-auto !px-3 !py-1.5 text-xs" data-act="semuaHadir" data-id="${p.id}">${icon('check', 'w-4 h-4')} Semua hadir</button></div>
+    </div>
+    ${ang.length ? `${anchor('absen')}<div class="card divide-y divide-slate-100">${pg.items.map((a) => {
+      const cur = p.absen[a.id];
+      return `<div class="p-3"><div class="mb-2 flex items-center justify-between gap-2"><p class="truncate font-semibold">${esc(a.nama)}</p><span class="shrink-0 text-xs text-slate-500">${esc(a.kelas || '')}</span></div>
+        <div class="grid grid-cols-4 gap-2">${['H', 'I', 'S', 'A'].map((k) => `<button type="button" data-act="setAbsen" data-p="${p.id}" data-s="${a.id}" data-v="${k}" aria-pressed="${cur === k}" aria-label="${S.STATUS[k]}" class="h-11 rounded-xl text-sm font-bold transition active:scale-95 ${cur === k ? ST_ON[k] : 'bg-slate-100 text-slate-500'}">${k}</button>`).join('')}</div></div>`;
+    }).join('')}</div>${pager(pg)}
+    <p class="mt-3 text-center text-xs text-slate-400">H = Hadir · I = Izin · S = Sakit · A = Alpa. Tersimpan otomatis.</p>` : `<p class="card p-6 text-center text-sm text-slate-500">Belum ada anggota di eskul ini.</p>`}`;
+};
+actions.setAbsen = (el) => {
+  S.setAbsen(el.dataset.p, el.dataset.s, el.dataset.v);
+  refresh();
+};
+actions.semuaHadir = (el) => {
+  S.setAbsenSemua(el.dataset.id, 'H');
+  toast('Semua anggota ditandai hadir');
+  refresh();
+};
+actions.editPertemuan = (el) => pertemuanForm(null, el.dataset.id);
+actions.delPertemuan = async (el) => {
+  if (await confirmBox('Hapus pertemuan ini beserta data absensinya?')) {
+    S.deletePertemuan(el.dataset.id);
+    toast('Pertemuan dihapus');
+    location.hash = '#/absensi';
+  }
+};
+
+// ====================================================== NILAI
+const NILAI_LABEL = { keaktifan: 'Keaktifan', keterampilan: 'Keterampilan', sikap: 'Sikap' };
+const resHtml = (r) => `<p class="text-2xl font-bold leading-none">${r.akhir ?? '-'}</p><div class="mt-1">${predBadge(r.predikat)}</div>`;
+const hadirText = (r) => (r.total ? `Hadir ${r.H} dari ${r.total} pertemuan (${r.persen}%)` : 'Belum ada data absensi');
+
+views.nilai = () => {
+  const e = currentEskul();
+  const ang = S.anggota(e.id);
+  const b = S.get().settings.bobot;
+  const pg = paginate('nilai', ang);
+  return `
+    
+    <div class="mb-4 rounded-xl bg-brand-50 p-3 text-xs text-brand-800">Nilai akhir = Kehadiran ${b.kehadiran}% (otomatis dari absensi) + Keaktifan ${b.keaktifan}% + Keterampilan ${b.keterampilan}% + Sikap ${b.sikap}%. Isi nilai 0–100, tersimpan otomatis.</div>
+    ${ang.length ? `${anchor('nilai')}<div class="grid gap-3 md:grid-cols-2">${pg.items.map((a) => {
+      const r = S.hitung(e.id, a.id);
+      return `<div class="card p-4">
+        <div class="flex items-start justify-between gap-3"><div class="min-w-0"><p class="truncate font-semibold">${esc(a.nama)}</p><p class="text-xs text-slate-500">${esc(a.kelas || '-')} · NIS ${esc(a.nis || '-')}</p></div><div id="res-${a.id}" class="shrink-0 text-right">${resHtml(r)}</div></div>
+        <p class="mt-2 text-xs text-slate-500" id="hadir-${a.id}">${hadirText(r)}</p>
+        <div class="mt-3 grid grid-cols-3 gap-2">${Object.keys(NILAI_LABEL).map((f) => `<label class="block"><span class="label">${NILAI_LABEL[f]}</span><input type="number" inputmode="numeric" min="0" max="100" class="input text-center" data-in="nilai" data-e="${e.id}" data-s="${a.id}" data-f="${f}" value="${r[f] ?? ''}"></label>`).join('')}</div>
+        <input class="input mt-2" placeholder="Catatan untuk raport (opsional)" data-in="catatan" data-e="${e.id}" data-s="${a.id}" value="${esc(r.catatan)}">
+      </div>`;
+    }).join('')}</div>${pager(pg)}` : `<p class="card p-6 text-center text-sm text-slate-500">Belum ada anggota. Daftarkan siswa lewat menu <a class="font-semibold text-brand-700 underline" href="#/siswa">Siswa</a>.</p>`}`;   refresh();
   }
 };
 actions.imporSiswa = () => document.getElementById('imp-file').click();
