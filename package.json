@@ -1,0 +1,17 @@
+{
+  "name": "absensi-eksul-pwa",
+  "version": "1.0.0",
+  "private": true,
+  "description": "PWA absensi, penilaian, raport & rekap Excel ekstrakurikuler sekolah",
+  "scripts": {
+    "dev": "npx serve public -l 3000",
+    "build:css": "tailwindcss -i src/input.css -o public/css/app.css --minify",
+    "watch:css": "tailwindcss -i src/input.css -o public/css/app.css --watch"
+  },
+  "devDependencies": {
+    "jspdf": "2.5.2",
+    "jspdf-autotable": "3.8.4",
+    "tailwindcss": "^3.4.17",
+    "xlsx": "0.18.5"
+  }
+}
