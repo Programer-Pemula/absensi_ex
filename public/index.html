@@ -23,6 +23,7 @@
       <div class="mx-auto flex h-14 max-w-5xl items-center gap-2 px-4">
         <a id="back" href="#/" class="btn-icon -ml-2 hidden" aria-label="Kembali"></a>
         <h1 id="page-title" class="truncate text-lg font-bold"></h1>
+        <button id="logout" type="button" data-act="logout" class="btn-icon -mr-2 ml-auto hidden" aria-label="Keluar" title="Keluar"></button>
       </div>
     </header>
     <main id="view" class="mx-auto max-w-5xl px-4 pb-10 pt-5"></main>
@@ -42,7 +43,7 @@
       window.addEventListener('unhandledrejection', function (e) { note(e.reason && e.reason.message || e.reason); });
       function check() {
         var t = document.getElementById('page-title');
-        if (shown || !t || t.textContent) return;
+        if (shown || !t || t.textContent || window.__authPending) return;
         shown = true;
         var v = document.getElementById('view');
         v.innerHTML = '';

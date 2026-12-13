@@ -1,6 +1,6 @@
 // Service worker: aplikasi bisa dibuka offline.
 // Naikkan VERSION setiap kali file di public/ berubah agar cache diperbarui.
-const VERSION = 'v1.5.1';
+const VERSION = 'v1.6.0';
 const CACHE = 'eskul-' + VERSION;
 
 const ASSETS = [
@@ -12,6 +12,7 @@ const ASSETS = [
   '/js/views.js',
   '/js/store.js',
   '/js/ui.js',
+  '/js/auth.js',
   '/js/export.js',
   '/vendor/xlsx.full.min.js',
   '/vendor/jspdf.umd.min.js',
