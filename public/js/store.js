@@ -313,20 +313,3 @@ export function loadDemo() {
   state = d;
   save();
 }
--07T00:00:00');
-  materi.forEach((m, w) => {
-    const dt = new Date(start.getTime() + w * 7 * 86400000);
-    const absen = {};
-    d.siswa.forEach((a) => {
-      const r = rnd();
-      absen[a.id] = r < 0.8 ? 'H' : r < 0.9 ? 'I' : r < 0.95 ? 'S' : 'A';
-    });
-    d.pertemuan.push({ id: 'p' + w, eskulId: id, tanggal: dt.toISOString().slice(0, 10), materi: m, absen });
-  });
-  d.siswa.forEach((a, i) => {
-    if (i % 5 === 4) return; // sisakan beberapa belum dinilai
-    d.nilai[`${id}:${a.id}`] = { keaktifan: Math.round(72 + rnd() * 26), keterampilan: Math.round(70 + rnd() * 28), sikap: Math.round(78 + rnd() * 20) };
-  });
-  state = d;
-  save();
-}
