@@ -1,6 +1,6 @@
 // Service worker: aplikasi bisa dibuka offline.
 // Naikkan VERSION setiap kali file di public/ berubah agar cache diperbarui.
-const VERSION = 'v1.8.0';
+const VERSION = 'v1.8.1';
 const CACHE = 'eskul-' + VERSION;
 
 const ASSETS = [
