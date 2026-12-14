@@ -278,7 +278,6 @@ actions.delPertemuan = async (el) => {
 
 // ====================================================== NILAI
 const NILAI_LABEL = { keaktifan: 'Keaktifan', keterampilan: 'Keterampilan', sikap: 'Sikap' };
-const resHtml = (r) => `<p class="text-2xl font-bold leading-none">${r.akhir ?? '-'}</p><div class="mt-1">${predBadge(r.predikat)}</div>`;
 const hadirText = (r) => (r.total ? `Hadir ${r.H} dari ${r.total} pertemuan (${r.persen}%)` : 'Belum ada data absensi');
 
 views.nilai = () => {
@@ -287,35 +286,68 @@ views.nilai = () => {
   const b = S.get().settings.bobot;
   const pg = paginate('nilai', ang);
   return `
-    
-    <div class="mb-4 rounded-xl bg-brand-50 p-3 text-xs text-brand-800">Nilai akhir = Kehadiran ${b.kehadiran}% (otomatis dari absensi) + Keaktifan ${b.keaktifan}% + Keterampilan ${b.keterampilan}% + Sikap ${b.sikap}%. Isi nilai 0–100, tersimpan otomatis.</div>
+    <div class="mb-4 rounded-xl bg-brand-50 p-3 text-xs text-brand-800">Nilai akhir = Kehadiran ${b.kehadiran}% (otomatis dari absensi) + Keaktifan ${b.keaktifan}% + Keterampilan ${b.keterampilan}% + Sikap ${b.sikap}%. Ketuk <b>Isi nilai</b> pada santri untuk membuka formulir.</div>
     ${ang.length ? `${anchor('nilai')}<div class="grid gap-3 md:grid-cols-2">${pg.items.map((a) => {
       const r = S.hitung(e.id, a.id);
+      const done = r.akhir !== null;
+      const v = (f) => `<div class="rounded-lg bg-slate-50 py-1.5 text-center"><p class="text-[10px] font-semibold uppercase text-slate-400">${NILAI_LABEL[f]}</p><p class="text-sm font-bold ${r[f] == null ? 'text-slate-300' : 'text-slate-700'}">${r[f] ?? '-'}</p></div>`;
       return `<div class="card p-4">
-        <div class="flex items-start justify-between gap-3"><div class="min-w-0"><p class="truncate font-semibold">${esc(a.nama)}</p><p class="text-xs text-slate-500">${esc(a.kelas || '-')} · NIS ${esc(a.nis || '-')}</p></div><div id="res-${a.id}" class="shrink-0 text-right">${resHtml(r)}</div></div>
-        <p class="mt-2 text-xs text-slate-500" id="hadir-${a.id}">${hadirText(r)}</p>
-        <div class="mt-3 grid grid-cols-3 gap-2">${Object.keys(NILAI_LABEL).map((f) => `<label class="block"><span class="label">${NILAI_LABEL[f]}</span><input type="number" inputmode="numeric" min="0" max="100" class="input text-center" data-in="nilai" data-e="${e.id}" data-s="${a.id}" data-f="${f}" value="${r[f] ?? ''}"></label>`).join('')}</div>
-        <input class="input mt-2" placeholder="Catatan untuk raport (opsional)" data-in="catatan" data-e="${e.id}" data-s="${a.id}" value="${esc(r.catatan)}">
+        <div class="flex items-start justify-between gap-3"><div class="min-w-0"><p class="truncate font-semibold">${esc(a.nama)}</p><p class="text-xs text-slate-500">${esc(a.kelas || '-')} · NIS ${esc(a.nis || '-')}</p></div><div class="shrink-0 text-right"><p class="text-2xl font-bold leading-none">${r.akhir ?? '-'}</p><div class="mt-1">${predBadge(r.predikat)}</div></div></div>
+        <p class="mt-2 text-xs text-slate-500">${hadirText(r)}</p>
+        <div class="mt-3 grid grid-cols-3 gap-2">${Object.keys(NILAI_LABEL).map(v).join('')}</div>
+        <button type="button" class="${done ? 'btn-ghost' : 'btn-primary'} mt-3 w-full" data-act="nilaiForm" data-s="${a.id}">${icon(done ? 'edit' : 'plus', 'w-4 h-4')} ${done ? 'Ubah nilai' : 'Isi nilai'}</button>
       </div>`;
     }).join('')}</div>${pager(pg)}` : `<p class="card p-6 text-center text-sm text-slate-500">Belum ada anggota. Daftarkan siswa lewat menu <a class="font-semibold text-brand-700 underline" href="#/siswa">Siswa</a>.</p>`}`;
 };
-const updateRow = (e, s) => {
-  const r = S.hitung(e, s);
-  document.getElementById('res-' + s).innerHTML = resHtml(r);
-  document.getElementById('hadir-' + s).textContent = hadirText(r);
-};
-inputs.nilai = (el) => {
-  const { e, s, f } = el.dataset;
-  let v = null;
-  if (el.value !== '') {
-    v = Math.max(0, Math.min(100, Number(el.value)));
-    if (String(v) !== el.value && Number(el.value) !== v) el.value = v;
-  }
-  S.setNilai(e, s, f, v);
-  updateRow(e, s);
-};
-inputs.catatan = (el) => {
-  S.setNilai(el.dataset.e, el.dataset.s, 'catatan', el.value.trim() || null);
+
+// Pop-up isi nilai (pratinjau nilai akhir langsung berubah saat mengetik)
+actions.nilaiForm = (el) => {
+  const e = currentEskul();
+  const a = S.get().siswa.find((x) => x.id === el.dataset.s);
+  if (!a) return;
+  const r = S.hitung(e.id, a.id);
+  const st = S.get().settings.bobot;
+  const tot = st.kehadiran + st.keaktifan + st.keterampilan + st.sikap || 100;
+  const num = (f) => (r[f] ?? '');
+  modal({
+    title: 'Nilai ' + a.nama,
+    submitText: 'Simpan nilai',
+    body: `
+      <div class="flex items-center justify-between rounded-2xl bg-brand-50 p-4">
+        <div><p class="text-xs font-semibold text-brand-700">Nilai akhir</p><p id="nf-akhir" class="text-3xl font-extrabold text-brand-800">-</p><p class="mt-0.5 text-xs text-slate-500">${hadirText(r)}</p></div>
+        <div id="nf-pred" class="text-right"></div>
+      </div>
+      <div class="grid grid-cols-3 gap-3">${Object.keys(NILAI_LABEL).map((f) => `<label class="block"><span class="label">${NILAI_LABEL[f]} (${st[f]}%)</span><input type="number" inputmode="numeric" min="0" max="100" name="${f}" class="input text-center text-lg font-bold" value="${num(f)}" placeholder="0-100"></label>`).join('')}</div>
+      <label class="block"><span class="label">Catatan untuk raport (opsional)</span><textarea name="catatan" rows="2" class="input" placeholder="mis. Semangat dan disiplin">${esc(r.catatan)}</textarea></label>`,
+    onSubmit: (fd) => {
+      const vals = {};
+      for (const f of Object.keys(NILAI_LABEL)) {
+        const raw = String(fd.get(f)).trim();
+        if (raw === '') { vals[f] = null; continue; }
+        const n = Number(raw);
+        if (!Number.isFinite(n) || n < 0 || n > 100) return toast(`${NILAI_LABEL[f]} harus 0–100`, 'err'), false;
+        vals[f] = n;
+      }
+      Object.entries(vals).forEach(([f, v]) => S.setNilai(e.id, a.id, f, v));
+      S.setNilai(e.id, a.id, 'catatan', String(fd.get('catatan')).trim() || null);
+      toast('Nilai ' + a.nama + ' tersimpan');
+      refresh();
+    },
+  });
+  const root = document.getElementById('modal-root');
+  const upd = () => {
+    const g = (f) => {
+      const v = root.querySelector(`[name=${f}]`).value.trim();
+      return v === '' || !Number.isFinite(Number(v)) ? null : Math.max(0, Math.min(100, Number(v)));
+    };
+    const k = g('keaktifan'), t = g('keterampilan'), sk = g('sikap');
+    const ok = r.persen !== null && k !== null && t !== null && sk !== null;
+    const akhir = ok ? Math.round(((r.persen * st.kehadiran + k * st.keaktifan + t * st.keterampilan + sk * st.sikap) / tot) * 10) / 10 : null;
+    root.querySelector('#nf-akhir').textContent = akhir ?? '-';
+    root.querySelector('#nf-pred').innerHTML = predBadge(akhir === null ? '-' : S.predikat(akhir));
+  };
+  root.querySelectorAll('input[type=number]').forEach((i) => i.addEventListener('input', upd));
+  upd();
 };
 
 // ====================================================== RAPORT
